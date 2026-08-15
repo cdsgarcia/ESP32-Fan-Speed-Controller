@@ -1,6 +1,6 @@
 # ESP32 Bluetooth Proxy + Fan Speed Controller
 
-<a href="https://github.com/cdsgarcia/sunsynk-power-flow-card#support"><img src="https://cdn.buymeacoffee.com/buttons/default-orange.png" alt="Buy Me A Coffee" height="28" width="120"></a>
+<a href="#support"><img src="https://cdn.buymeacoffee.com/buttons/default-orange.png" alt="Buy Me A Coffee" height="28" width="120"></a>
 
 ESPHome configuration for an ESP32 that acts as a **Home Assistant Bluetooth Proxy** while also providing **automatic PWM fan speed control** based on temperature readings from Home Assistant.
 
