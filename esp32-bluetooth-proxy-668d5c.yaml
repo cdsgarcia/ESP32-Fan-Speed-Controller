@@ -73,10 +73,10 @@ esp32_ble_tracker:
 
 bluetooth_proxy:
   active: true
-  connection_slots: 4
+  connection_slots: 5
 
 esp32_ble:
-  max_connections: 4
+  max_connections: 5
 
 
 # ---------------------------------------------------------------------------
@@ -122,8 +122,7 @@ button:
 #   GPIO26 – Fan 1 Tachometer (input, pulse counter) – RPM feedback, 2 pulses/rev
 #   GPIO27 – Fan 2 Tachometer (input, pulse counter) – RPM feedback, 2 pulses/rev
 #   GPIO32 – Fan 3 Tachometer (input, pulse counter) – RPM feedback, 2 pulses/rev
-#   GPIO33 – Fan 4 Tachometer (input, pulse counter) – RPM feedback, 2 pulses/rev
-#   GPIO35 – Fan 5 Tachometer (input, pulse counter) – RPM feedback, 2 pulses/rev
+#   GPIO33 – Fan 4 Tachometer (input, pulse counter) – RPM feedback, 2 pulses/rev
 # ---------------------------------------------------------------------------
 # Define the onboard LED pin.
 # Note: Pin number varies by board (e.g., GPIO2 for ESP32, D4/GPIO2 for NodeMCU ESP8266)
@@ -199,13 +198,6 @@ number:
     mode: box
     optimistic: true
     restore_value: true
-    set_action:
-      - lambda: |-
-          float v = x;
-          if (v > 0.0f && v < 10.0f) {
-            v = (v >= 5.0f) ? 10.0f : 0.0f;
-          }
-          id(min_speed).publish_state(v);
 
   - platform: template
     name: "Temp Dead Band"
@@ -368,7 +360,9 @@ sensor:
   # ---------------------------------------------------------------------------
 
   - platform: pulse_counter
-    pin: GPIO26  # Fan 1 tachometer – yellow/green tach wire; internal pull-up available
+    pin:
+      number: GPIO26  # Fan 1 tachometer – yellow/green tach wire
+      mode: INPUT_PULLUP  # tach output is open-collector
     name: "Fan 1 RPM"
     id: fan1_rpm
     icon: mdi:fan
@@ -379,7 +373,9 @@ sensor:
       - multiply: 0.5
 
   - platform: pulse_counter
-    pin: GPIO27  # Fan 2 tachometer – yellow/green tach wire; internal pull-up available
+    pin:
+      number: GPIO27  # Fan 2 tachometer – yellow/green tach wire
+      mode: INPUT_PULLUP
     name: "Fan 2 RPM"
     id: fan2_rpm
     icon: mdi:fan
@@ -390,7 +386,9 @@ sensor:
       - multiply: 0.5
 
   - platform: pulse_counter
-    pin: GPIO32  # Fan 3 tachometer – yellow/green tach wire; internal pull-up available
+    pin:
+      number: GPIO32  # Fan 3 tachometer – yellow/green tach wire
+      mode: INPUT_PULLUP
     name: "Fan 3 RPM"
     id: fan3_rpm
     icon: mdi:fan
@@ -401,20 +399,11 @@ sensor:
       - multiply: 0.5
 
   - platform: pulse_counter
-    pin: GPIO33  # Fan 4 tachometer – yellow/green tach wire; internal pull-up available
+    pin:
+      number: GPIO33  # Fan 4 tachometer – yellow/green tach wire
+      mode: INPUT_PULLUP
     name: "Fan 4 RPM"
     id: fan4_rpm
-    icon: mdi:fan
-    unit_of_measurement: RPM
-    accuracy_decimals: 0
-    update_interval: 5s
-    filters:
-      - multiply: 0.5
-
-  - platform: pulse_counter
-    pin: GPIO35  # Fan 5 tachometer – yellow/green tach wire; internal pull-up available
-    name: "Fan 5 RPM"
-    id: fan5_rpm
     icon: mdi:fan
     unit_of_measurement: RPM
     accuracy_decimals: 0
@@ -480,6 +469,7 @@ sensor:
 #   - "SRNE Ambient"     → sensor.srne_ambient_temperature
 #   - "Both (Higher)"    → whichever of the two is higher
 #   Failsafe: if selected source(s) unavailable → force 100%
+#     ("Both (Higher)" needs both sensors: either one missing → 100%)
 #
 # Override priority (highest → lowest):
 #   Max Speed switch (100%) > Ambient High Temp zone (100%) > Fan Off switch (0%) > Auto proportional
@@ -566,6 +556,15 @@ script:
           float speed   = id(current_fan_speed);
           float min_spd = id(min_speed).state;
 
+          // 1–9 % is not a valid Min Speed: snap it and write it back to HA.
+          // Done here because a number set_action is overwritten by the raw value.
+          if (min_spd > 0.0f && min_spd < 10.0f) {
+            min_spd = (min_spd >= 5.0f) ? 10.0f : 0.0f;
+            auto call = id(min_speed).make_call();
+            call.set_value(min_spd);
+            call.perform();
+          }
+
           if (id(max_speed_switch).state) {
             // Override: force maximum speed
             speed = 100.0f;
@@ -644,7 +643,7 @@ script:
           // Log control status every interval
           float target_log = id(target_temp).state;
           float diff_log   = id(control_temp).state - target_log;
-          ESP_LOGI("fan", "Temp: %.1f°C | Amb: %.1f°C | Target: %.1f°C | Diff: %+.1f°C | PWM: %.0f%% | RPM: F1=%.0f F2=%.0f F3=%.0f F4=%.0f F5=%.0f",
+          ESP_LOGI("fan", "Temp: %.1f°C | Amb: %.1f°C | Target: %.1f°C | Diff: %+.1f°C | PWM: %.0f%% | RPM: F1=%.0f F2=%.0f F3=%.0f F4=%.0f",
             id(control_temp).state,
             id(srne_ambient_temp).state,
             target_log,
@@ -653,8 +652,7 @@ script:
             id(fan1_rpm).state,
             id(fan2_rpm).state,
             id(fan3_rpm).state,
-            id(fan4_rpm).state,
-            id(fan5_rpm).state
+            id(fan4_rpm).state
           );
       # Wait for the configured interval before script completes
       # (1-second safety net interval will restart it when done)

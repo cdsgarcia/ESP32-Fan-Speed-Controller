@@ -11,14 +11,13 @@ ESPHome configuration for an ESP32 that acts as a **Home Assistant Bluetooth Pro
 | Pin    | Role | Notes |
 |--------|------|-------|
 | GPIO2  | Onboard LED (LEDC/PWM) | Built-in LED on most ESP32 devboards |
-| GPIO25 | Fan PWM Control (LEDC 25 kHz) | Single wire drives all 5 fans (blue PWM wire) |
-| GPIO26 | Fan 1 Tachometer (pulse counter) | 2 pulses/rev — internal pull-up available |
-| GPIO27 | Fan 2 Tachometer (pulse counter) | 2 pulses/rev — internal pull-up available |
-| GPIO32 | Fan 3 Tachometer (pulse counter) | 2 pulses/rev — internal pull-up available |
-| GPIO33 | Fan 4 Tachometer (pulse counter) | 2 pulses/rev — internal pull-up available |
-| GPIO35 | Fan 5 Tachometer (pulse counter) | 2 pulses/rev — input-only pin, no pull-up needed |
+| GPIO25 | Fan PWM Control (LEDC 25 kHz) | Single wire drives all 4 fans (blue PWM wire) |
+| GPIO26 | Fan 1 Tachometer (pulse counter) | 2 pulses/rev — internal pull-up enabled |
+| GPIO27 | Fan 2 Tachometer (pulse counter) | 2 pulses/rev — internal pull-up enabled |
+| GPIO32 | Fan 3 Tachometer (pulse counter) | 2 pulses/rev — internal pull-up enabled |
+| GPIO33 | Fan 4 Tachometer (pulse counter) | 2 pulses/rev — internal pull-up enabled |
 
-> GPIO34/35 are input-only on ESP32 with no internal pull-up — tachometer signals work fine without one.
+> Fan tach outputs are open-collector and need a pull-up. The YAML enables the internal pull-ups. Pull up to 3.3 V, never 12 V. The fan power supply and ESP32 must share ground.
 
 ![ESP32 DevKit Pin Reference](docs/esp32-pinout.png)
 
@@ -39,7 +38,9 @@ Configurable via **Temp Source** select in HA:
 | **SRNE Ambient** | Uses `sensor.srne_ambient_temperature` only |
 | **Both (Higher)** | Uses whichever value is higher |
 
-**Failsafe:** if selected source(s) unavailable → fan runs at **100%**.
+**Failsafe:** if selected source(s) unavailable → fan runs at **100%**. In **Both (Higher)** mode, either sensor being unavailable triggers it. The **Fan Off** switch takes priority over the failsafe.
+
+If the Home Assistant connection drops, the last readings are held. After 15 minutes without an API client, ESPHome reboots the device (default `api: reboot_timeout`), and with no readings the fans run at 100%.
 
 ---
 
@@ -83,7 +84,8 @@ diff > 0.1°C            →  ratio  = (diff − 0.1) / (Fan Max Temp − 0.1)  
 
 ### Rules
 - **Valid speeds:** `0%` or `10%–100%`. Values 1–9% are snapped (`< 5% → 0%`, `≥ 5% → 10%`).
-- **Dead Band:** no adjustment when diff is within this range. Default `0°C`.
+- **Dead Band:** while diff is at or below this value, the fan stays at Min Speed. Default `0°C`.
+- **Min Speed:** auto control never goes below it. A setting of 1–9% is corrected to 0% or 10%.
 - **Failsafe:** sensor unavailable → fan at **100%**.
 - **Safety zone:** `sensor.srne_ambient_temperature ≥ Ambient High Temp` (default 55.0°C) → fan forced to **100%** via hysteresis latch. Releases when ambient drops below `(Ambient High Temp − Ambient High Hysteresis)` (default 54.5°C).
 
@@ -102,7 +104,7 @@ Max Speed Switch  >  Ambient High Temp (safety)  >  Fan Off Switch  >  Auto Cont
 
 | Entity | Unit | Update | Description |
 |--------|------|--------|-------------|
-| Fan 1–5 RPM | RPM | 5 s | Tachometer speed (reads 0 for first 5 s after boot) |
+| Fan 1–4 RPM | RPM | 5 s | Tachometer speed (reads 0 for first 5 s after boot) |
 | Fan Speed | % | every cycle | Current PWM duty cycle |
 | Control Temp | °C | on change ±0.1°C | Temperature driving the control loop |
 | Signal Strength | dBm | 60 s | WiFi RSSI |
@@ -120,7 +122,13 @@ Max Speed Switch  >  Ambient High Temp (safety)  >  Fan Off Switch  >  Auto Cont
 | Ambient High Temp | 55.0 °C | 50–60 | 0.5 | ✅ reboot |
 | Ambient High Hysteresis | 0.5 °C | 0–2 | 0.1 | ✅ reboot |
 
-> All values survive **reboot**. After **reflash**, values reset to the `initial_value` listed above. Set them manually in HA after reflashing.
+> All values survive **reboot** and **OTA updates**. **Factory Reset** or erasing the flash returns them to the `initial_value` listed above.
+
+### Light
+
+| Entity | Description |
+|--------|-------------|
+| Onboard Breathing LED | GPIO2 LED, breathing effect starts on boot |
 
 ### Switches
 
@@ -149,8 +157,8 @@ Max Speed Switch  >  Ambient High Temp (safety)  >  Fan Off Switch  >  Auto Cont
 | Setting | Value |
 |---------|-------|
 | Active scanning | Enabled |
-| Connection slots | 4 |
-| BLE max connections | 4 |
+| Connection slots | 5 |
+| BLE max connections | 5 |
 
 ---
 
@@ -188,7 +196,7 @@ logger:
 
 Control log every interval:
 ```
-[I][fan]: Temp: 52.3°C | Amb: 53.1°C | Target: 51.5°C | Diff: +0.8°C | PWM: 60% | RPM: F1=1420 F2=1418 F3=1422 F4=1419 F5=1421
+[I][fan]: Temp: 52.3°C | Amb: 53.1°C | Target: 51.5°C | Diff: +0.8°C | PWM: 60% | RPM: F1=1420 F2=1418 F3=1422 F4=1419
 ```
 
 Safety zone warning:
@@ -226,7 +234,7 @@ If this project has been useful to you, consider buying me a coffee ☕
 `greatjogging67@walletofsatoshi.com`
 
 ### <img src="docs/logo-xrp.png" width="20"> XRP
-<img src="docs/qr-xrp.png" width="200"><br>
+<img src="docs/qr-xrp-v2.png" width="200"><br>
 `rpWJmMcPM4ynNfvhaZFYmPhBq5FYfDJBZu`<br>
 Destination Tag: `2135058530`
 
