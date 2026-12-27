@@ -15,7 +15,7 @@ ESPHome configuration for an ESP32 that acts as a **Home Assistant Bluetooth Pro
 | GPIO26 | Fan 1 Tachometer (pulse counter) | 2 pulses/rev — internal pull-up enabled |
 | GPIO27 | Fan 2 Tachometer (pulse counter) | 2 pulses/rev — internal pull-up enabled |
 | GPIO32 | Fan 3 Tachometer (pulse counter) | 2 pulses/rev — internal pull-up enabled |
-| GPIO33 | Fan 4 Tachometer (pulse counter) | 2 pulses/rev — internal pull-up enabled |
+| GPIO33 | Fan 4 Tachometer (pulse counter) | 2 pulses/rev — internal pull-up enabled |
 
 > Fan tach outputs are open-collector and need a pull-up. The YAML enables the internal pull-ups. Pull up to 3.3 V, never 12 V. The fan power supply and ESP32 must share ground.
 

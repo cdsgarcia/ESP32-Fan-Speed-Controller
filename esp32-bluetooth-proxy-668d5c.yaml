@@ -122,7 +122,7 @@ button:
 #   GPIO26 – Fan 1 Tachometer (input, pulse counter) – RPM feedback, 2 pulses/rev
 #   GPIO27 – Fan 2 Tachometer (input, pulse counter) – RPM feedback, 2 pulses/rev
 #   GPIO32 – Fan 3 Tachometer (input, pulse counter) – RPM feedback, 2 pulses/rev
-#   GPIO33 – Fan 4 Tachometer (input, pulse counter) – RPM feedback, 2 pulses/rev
+#   GPIO33 – Fan 4 Tachometer (input, pulse counter) – RPM feedback, 2 pulses/rev
 # ---------------------------------------------------------------------------
 # Define the onboard LED pin.
 # Note: Pin number varies by board (e.g., GPIO2 for ESP32, D4/GPIO2 for NodeMCU ESP8266)
